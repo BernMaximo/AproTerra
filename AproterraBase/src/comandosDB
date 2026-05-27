@@ -1,0 +1,4 @@
+sudo systemctl start mariadb
+sudo systemctl enable mariadb
+
+sudo mariadb -u root -p
