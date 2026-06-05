@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de Monitoramento - Aproterra</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap');
+
+        body { 
+            font-family: 'Fredoka', sans-serif; 
+            margin: 15px; 
+            background-color: #f0f2f5; 
+            color: #222;
+        }
+        h1 { 
+            text-align: center; 
+            color: #1e4620;
+            margin-bottom: 22px;
+            font-size: 1.5rem;
+        }
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+            gap: 18px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        /* Estrutura Externa do Card (-25%) */
+        .card {
+            background-color: #e2f3e4;
+            border: 2px solid #2b2b2b;
+            border-radius: 30px;
+            padding: 22px 15px 15px 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.05);
+        }
+        /* Valor Principal (-25%) */
+        .card-main-value {
+            font-size: 3.75rem;
+            font-weight: 700;
+            color: #222;
+            line-height: 1;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: baseline;
+        }
+        .card-unit {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #222;
+            margin-left: 4px;
+            text-transform: uppercase;
+        }
+        /* Tabela Interna Verde Escura (-25%) */
+        .card-table {
+            background-color: #4cb06f;
+            border: 2px solid #2b2b2b;
+            border-radius: 22px;
+            width: 100%;
+            margin-top: 11px;
+            overflow: hidden;
+            border-collapse: collapse;
+        }
+        .card-table tr {
+            border-bottom: 2px solid #2b2b2b;
+        }
+        .card-table tr:last-child {
+            border-bottom: none;
+        }
+        .card-table td {
+            padding: 9px 11px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #222;
+            text-transform: uppercase;
+        }
+        .td-label {
+            width: 50%;
+            border-right: 2px solid #2b2b2b;
+            text-align: left;
+            padding-left: 15px !important;
+        }
+        .td-value {
+            text-align: center;
+        }
+        .erro { 
+            color: #d32f2f; 
+            text-align: center; 
+            font-weight: bold; 
+            margin-bottom: 15px;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Monitoramento Aproterra</h1>
+    <div id="status-erro" class="erro"></div>
+
+    <div id="container-cards" class="grid-container"></div>
+
+    <script>
+        async function carregarDados() {
+            try {
+                const response = await fetch(`${window.location.origin}/dados`);
+                
+                if (!response.ok) {
+                    throw new Error('Erro ao buscar dados do servidor');
+                }
+
+                const dados = await response.json();
+                
+                if (dados.erro) {
+                    document.getElementById('status-erro').innerText = `Erro: ${dados.erro}`;
+                    return;
+                }
+
+                const container = document.getElementById('container-cards');
+                container.innerHTML = ''; 
+
+                if (dados.length > 0) {
+                    const atual = dados[0];
+
+                    const configs = [
+                        { valor: atual.umidade_ar, sufixo: '%', legenda: 'Umidade Ar' },
+                        { valor: atual.umidade_solo, sufixo: '%', legenda: 'Umid. Solo' },
+                        { valor: atual.temperatura, sufixo: '°C', legenda: 'Temp.' },
+                        { valor: atual.vento, sufixo: ' km/h', legenda: 'Vento' },
+                        { valor: atual.chuva, sufixo: ' mm', legenda: 'Chuva' }
+                    ];
+
+                    configs.forEach(item => {
+                        const card = document.createElement('div');
+                        card.className = 'card';
+                        
+                        card.innerHTML = `
+                            <div class="card-main-value">
+                                ${parseInt(item.valor)}<span class="card-unit">${item.sufixo} ${item.legenda}</span>
+                            </div>
+                            
+                            <table class="card-table">
+                                <tr>
+                                    <td class="td-label">24 HR</td>
+                                    <td class="td-value">${parseInt(item.valor)}</td>
+                                </tr>
+                                <tr>
+                                    <td class="td-label">7 DIAS</td>
+                                    <td class="td-value">${parseInt(item.valor)}</td>
+                                </tr>
+                                <tr>
+                                    <td class="td-label">1 MÊS</td>
+                                    <td class="td-value">${parseInt(item.valor)}</td>
+                                </tr>
+                            </table>
+                        `;
+                        container.appendChild(card);
+                    });
+                }
+
+            } catch (error) {
+                document.getElementById('status-erro').innerText = `Erro de conexão: ${error.message}`;
+            }
+        }
+
+        carregarDados();
+        setInterval(carregarDados, 5000);
+    </script>
+</body>
+</html>
