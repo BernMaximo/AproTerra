@@ -1,8 +1,9 @@
 # ativar ambiente virtual
 source venv/bin/activate
 
-#iniciar app.py
+# iniciar app.py
 ./venv/bin/python app.py
+
 
 #ativar mariaDB
 sudo systemctl start mariadb

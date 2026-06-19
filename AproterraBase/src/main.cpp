@@ -11,9 +11,9 @@ void loop();
 
 // ===== CONFIGURAÇÕES =====
 
-const char* ssid      = "Claro_2.4G";
+const char* ssid      = "Claro_2.4G";   // ALterar de acordo com a rede
 const char* password  = "Maximobernardo@";
-const char* serverUrl = "http://192.168.0.56:5000/dados";
+const char* serverUrl = "http://192.168.0.56:5000/dados";   // Verificar o IP da maquina antes de rodar o código
 
 HardwareSerial LoRaSerial(1);
 
