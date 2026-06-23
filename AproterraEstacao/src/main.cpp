@@ -6,8 +6,8 @@
 // --- Configurações de Pinos ---
 #define ONE_WIRE_BUS 4 // Pino para o sensor de temperatura DS18B20
 #define PINO_PLUVIOMETRO 18 // Sensor de chuva
-const int pinoVento = 34; // Sensor de vento
-const int pinoUmidadeSolo = 36; // Sensor de umidade do solo
+//const int pinoVento = 34; // Sensor de vento
+const int pinoUmidadeSolo = 34; // Sensor de umidade do solo
 int umidadeSolo = 0;
 
 // --- Instâncias e Objetos ---
@@ -50,12 +50,15 @@ void setup() {
 
 void loop() {
     // --- Leitura Sensor de Vento (Anemômetro) ---
-    int leituraADC = analogRead(pinoVento);
-    float tensao = (leituraADC / 4095.0) * 3.3;
-    float vento = tensao * 7.6;
+    //int leituraADC = analogRead(pinoVento);
+    //float tensao = (leituraADC / 4095.0) * 3.3;
+    float vento = 00;
 
     // --- Leitura Sensor de Umidade do Solo ---
-    umidadeSolo = analogRead(pinoUmidadeSolo);
+    int umidadeSolo = analogRead(pinoUmidadeSolo);
+    umidadeSolo = map(umidadeSolo, 0, 4095, 100, 0);
+
+    int umidadeAr = 00;
 
     // --- Leitura DS18B20 ---
     sensors.requestTemperatures(); 
@@ -74,8 +77,8 @@ void loop() {
         float chuva = pulsos * mlPorPulso;
 
         // --- Formatação da Mensagem CSV ---
-        String mensagem = String(00) + "," +
-                          String(umidadeSolo, 2) + "," +
+        String mensagem = String(umidadeAr, 2) + "," +
+                          String(umidadeSolo) + "," +
                           String(temperatura, 2) + "," +
                           String(vento, 2) + "," +
                           String(chuva, 2);
@@ -86,7 +89,7 @@ void loop() {
         // Monitoramento Serial
         Serial.println("------ Leitura ------");
         Serial.printf("Umidade: %.1f%%\n", umidadeAr);
-        Serial.printf("Umidade do Solo: %d\n", umidadeSolo);
+        Serial.printf("Umidade do Solo: %d%%\n", umidadeSolo);
         Serial.printf("Temp: %.1f°C\n", temperatura);
         Serial.printf("Vento: %.2f m/s\n", vento);
         Serial.printf("Chuva: %.2f mL\n", chuva);
