@@ -13,7 +13,7 @@ void loop();
 
 const char* ssid      = "A56 de Gustavo";   // ALterar de acordo com a rede
 const char* password  = "Maximobernardo@";
-const char* serverUrl = "http://10.80.34.127:5000/dados";   // Verificar o IP da maquina antes de rodar o código
+const char* serverUrl = "http://10.71.196.127:5000/dados";   // Verificar o IP da maquina antes de rodar o código
 
 HardwareSerial LoRaSerial(1);
 
@@ -71,9 +71,9 @@ String converterParaJSON(String mensagem) {
 
   String json = "{\"umidade_ar\":" + String(valores[0], 2) +
                 ",\"umidade_solo\":" + String(valores[1], 2) +
-                ",\"vento\":" + String(valores[2], 2) +
-                ",\"chuva\":" + String(valores[3], 2) +
-                ",\"temperatura\":" + String(valores[4], 2) + "}";
+                ",\"temperatura\":" + String(valores[2], 2) +
+                ",\"vento\":" + String(valores[3], 2) +
+                ",\"chuva\":" + String(valores[4], 2) + "}";
 
   return json;
 }

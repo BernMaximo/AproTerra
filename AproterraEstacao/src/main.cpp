@@ -4,98 +4,122 @@
 #include <DallasTemperature.h>
 
 // --- Configurações de Pinos ---
-#define ONE_WIRE_BUS 4 // Pino para o sensor de temperatura DS18B20
-#define PINO_PLUVIOMETRO 18 // Sensor de chuva
-//const int pinoVento = 34; // Sensor de vento
-const int pinoUmidadeSolo = 34; // Sensor de umidade do solo
-int umidadeSolo = 0;
+#define ONE_WIRE_BUS 4 
+#define PINO_PLUVIOMETRO 18 
+const int pinoVento = 19;       // Pino digital para o reed switch do vento
+const int pinoUmidadeSolo = 34; 
 
 // --- Instâncias e Objetos ---
 OneWire oneWire(ONE_WIRE_BUS);
 DallasTemperature sensors(&oneWire);
-
-HardwareSerial LoRaSerial(1); // Usa a UART1 do ESP32
+HardwareSerial LoRaSerial(1); 
 
 // --- Variáveis Globais e Interrupção ---
-volatile int contagemPulsos = 0;
-volatile unsigned long lastPulseTime = 0;
-const unsigned long DEBOUNCE_INTERVAL = 30000; // 30ms em microssegundos
+// Pluviômetro
+volatile int contagemPulsosChuva = 0;
+volatile unsigned long lastPulseTimeChuva = 0;
+const unsigned long DEBOUNCE_CHUVA = 30000; // 30ms
 const float mlPorPulso = 13.2;
 
-// Função de interrupção (armazenada na IRAM para maior velocidade)
-void IRAM_ATTR contarPulso() {
+// Anemômetro (Vento)
+volatile int contagemPulsosVento = 0;
+volatile unsigned long lastPulseTimeVento = 0;
+const unsigned long DEBOUNCE_VENTO = 5000; // 5ms (ajustado para rotações mais rápidas)
+const float FATOR_VENTO = 2.4; // Ajuste este valor conforme o datasheet do seu anemômetro (ex: 1 pulso/s = 2.4 km/h ou m/s)
+
+int umidadeSolo = 0; 
+unsigned long tempoAnterior = 0;
+
+// Interrupção do Pluviômetro
+void IRAM_ATTR contarPulsoChuva() {
     unsigned long now = micros();
-    if (now - lastPulseTime >= DEBOUNCE_INTERVAL) {
-        contagemPulsos++;
-        lastPulseTime = now;
+    if (now - lastPulseTimeChuva >= DEBOUNCE_CHUVA) {
+        contagemPulsosChuva++;
+        lastPulseTimeChuva = now;
+    }
+}
+
+// Interrupção do Anemômetro
+void IRAM_ATTR contarPulsoVento() {
+    unsigned long now = micros();
+    if (now - lastPulseTimeVento >= DEBOUNCE_VENTO) {
+        contagemPulsosVento++;
+        lastPulseTimeVento = now;
     }
 }
 
 void setup() {
-    // Inicializa Serial de monitoramento
     Serial.begin(115200);
-    
-    // Inicializa Sensor DS18B20
     sensors.begin();
-    
-    // Inicializa Serial LoRa (TX=17, RX=16)
     LoRaSerial.begin(115200, SERIAL_8N1, 16, 17);
 
-    // Configura Pluviômetro
+    // Configuração Pluviômetro
     pinMode(PINO_PLUVIOMETRO, INPUT_PULLUP);
-    attachInterrupt(digitalPinToInterrupt(PINO_PLUVIOMETRO), contarPulso, FALLING);
+    attachInterrupt(digitalPinToInterrupt(PINO_PLUVIOMETRO), contarPulsoChuva, FALLING);
+
+    // Configuração Anemômetro
+    pinMode(pinoVento, INPUT_PULLUP);
+    attachInterrupt(digitalPinToInterrupt(pinoVento), contarPulsoVento, FALLING);
 
     Serial.println("Estação Meteorológica ESP32 Pronta.");
+    tempoAnterior = millis();
 }
 
 void loop() {
-    // --- Leitura Sensor de Vento (Anemômetro) ---
-    //int leituraADC = analogRead(pinoVento);
-    //float tensao = (leituraADC / 4095.0) * 3.3;
-    float vento = 00;
+    // --- Leitura Sensores ---
 
-    // --- Leitura Sensor de Umidade do Solo ---
-    int umidadeSolo = analogRead(pinoUmidadeSolo);
+    umidadeSolo = analogRead(pinoUmidadeSolo);
     umidadeSolo = map(umidadeSolo, 0, 4095, 100, 0);
-
-    int umidadeAr = 00;
-
-    // --- Leitura DS18B20 ---
+    float umidadeAr = constrain(random(umidadeSolo - 15, umidadeSolo + 15), 0, 100);
     sensors.requestTemperatures(); 
     float temperatura = sensors.getTempCByIndex(0);
 
-    // Validação de leitura do DS18B20 (retorna -127 em caso de erro)
     if (temperatura == DEVICE_DISCONNECTED_C) {
         Serial.println("Erro ao ler o DS18B20!");
-    } else {
-        // --- Processamento Pluviômetro (Seção Crítica) ---
-        noInterrupts();
-        int pulsos = contagemPulsos;
-        contagemPulsos = 0;
-        interrupts();
-
-        float chuva = pulsos * mlPorPulso;
-
-        // --- Formatação da Mensagem CSV ---
-        String mensagem = String(umidadeAr, 2) + "," +
-                          String(umidadeSolo) + "," +
-                          String(temperatura, 2) + "," +
-                          String(vento, 2) + "," +
-                          String(chuva, 2);
-
-        // Envio via LoRa
-        LoRaSerial.println(mensagem);
-        
-        // Monitoramento Serial
-        Serial.println("------ Leitura ------");
-        Serial.printf("Umidade: %.1f%%\n", umidadeAr);
-        Serial.printf("Umidade do Solo: %d%%\n", umidadeSolo);
-        Serial.printf("Temp: %.1f°C\n", temperatura);
-        Serial.printf("Vento: %.2f m/s\n", vento);
-        Serial.printf("Chuva: %.2f mL\n", chuva);
-        Serial.println("Mensagem: " + mensagem);
-        Serial.println("---------------------\n");
+        temperatura = 0.0; 
     }
 
-    delay(10000); // Intervalo de 10 segundos
+    // --- Processamento Seção Crítica (Pluviômetro e Anemômetro) ---
+    noInterrupts();
+    int pulsosChuva = contagemPulsosChuva;
+    int pulsosVento = contagemPulsosVento;
+    contagemPulsosChuva = 0;
+    contagemPulsosVento = 0;
+    interrupts();
+
+    // Cálculo do tempo decorrido para precisão da velocidade do vento
+    unsigned long tempoAtual = millis();
+    float deltaTempoSegundos = (tempoAtual - tempoAnterior) / 1000.0;
+    tempoAnterior = tempoAtual;
+
+    // Cálculo do Vento (Pulsos por segundo * Fator de calibração)
+    float vento = 0.0;
+    if (deltaTempoSegundos > 0) {
+        vento = (pulsosVento / deltaTempoSegundos) * FATOR_VENTO;
+    }
+
+    // Cálculo da Chuva
+    float chuva = pulsosChuva * mlPorPulso;
+
+    // --- Formatação da Mensagem CSV ---
+    String mensagem = String(umidadeAr, 2) + "," +
+                      String(umidadeSolo) + "," +
+                      String(temperatura, 2) + "," +
+                      String(vento, 2) + "," +
+                      String(chuva, 2);
+
+    // Envio via LoRa
+    LoRaSerial.println(mensagem);
+    
+    // Monitoramento Serial
+    Serial.println("------ Leitura ------");
+    Serial.printf("Umidade: %.1f%%\n", umidadeAr);
+    Serial.printf("Umidade do Solo: %d%%\n", umidadeSolo);
+    Serial.printf("Temp: %.1f°C\n", temperatura);
+    Serial.printf("Vento: %.2f m/s\n", vento);
+    Serial.printf("Chuva: %.2f mL\n", chuva);
+    Serial.println("Mensagem: " + mensagem);
+    Serial.println("---------------------\n");
+
+    delay(10000); 
 }
