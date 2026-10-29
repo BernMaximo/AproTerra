@@ -1,6 +1,7 @@
 from flask import Flask, request, jsonify, render_template
 import mariadb
 from config import DB_CONFIG
+from models import DadosModel
 
 app = Flask(__name__)
 
@@ -59,4 +60,5 @@ def receber_dados():
         if 'conn' in locals(): conn.close()
 
 if __name__ == '__main__':
+    DadosModel.create_table()
     app.run(host='0.0.0.0', port=5000, debug=True)
